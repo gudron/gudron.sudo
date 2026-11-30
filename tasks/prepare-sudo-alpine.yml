@@ -1,13 +1,32 @@
 ---
+- name: Check sudo group exists
+  ansible.builtin.command: getent group sudo
+  changed_when: false
+  failed_when: false
+  register: sudo_group_check
+
 - name: Add groups
-  ansible.builtin.command: "addgroup -S sudo"
-  ignore_errors: true
+  ansible.builtin.command: addgroup -S sudo
+  changed_when: true
+  when: sudo_group_check.rc != 0
+
+- name: Check sudo group membership
+  ansible.builtin.command: 'id -Gn {{ user.name }}'
+  changed_when: false
+  failed_when: false
+  register: sudo_membership_check
+  loop: '{{ users_list_params }}'
+  loop_control:
+    loop_var: user
 
 - name: Add user sudo group
-  ansible.builtin.command: "addgroup {{ user.name }} sudo"
+  ansible.builtin.command: 'addgroup {{ user.name }} sudo'
   when:
     - user.is_sudo is defined
     - user.is_sudo
-  loop: "{{ users_list_params }}"
+    - "'sudo' not in sudo_membership_check.results[item_index].stdout.split()"
+  changed_when: true
+  loop: '{{ users_list_params }}'
   loop_control:
     loop_var: user
+    index_var: item_index
