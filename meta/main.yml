@@ -3,10 +3,10 @@ galaxy_info:
   author: Alex V Kotelnikov
   namespace: gudron
   role_name: sudo
-  description: Ansible role for install sudo package and manage sudo privelegies
+  description: Ansible role for install sudo package and manage sudo privileges
   license: Apache 2.0
 
-  min_ansible_version: '2.4'
+  min_ansible_version: '2.11'
 
   platforms:
     - name: Ubuntu

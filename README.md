@@ -1,7 +1,7 @@
 gudron.sudo
 ===========
 
-Ansible role for install sudo package and manage sudo privelegies
+Ansible role for install sudo package and manage sudo privileges
 
 Supported platforms
 -------------------
@@ -66,6 +66,10 @@ Role Variables
   * `sudoers_params: dict`
     Dict with main parameters of sudoers file. Like `path`, `secure_path` and etc.
 
+    * `path: string`
+      Path to the main sudoers file. Must be an absolute path inside
+      `/etc` without `..` traversal components. Default: `/etc/sudoers`.
+
     * `secure_path: list`
       List of directories for the `secure_path` sudoers setting.
       The list is joined with `:` when rendered, so no element may be empty.
@@ -83,16 +87,16 @@ Role Variables
       file and is not added to the sudo group.
 
     * `no_pwd_sudo: boolean`
-      Flag of disabling promt password on using sudo command
+      Flag of disabling prompt password on using sudo command
 
   * `groups_list_params: list` 
     List of sudo groups parameters. Default: `[]`.
     
     * `name: string`
-      User name
+      Group name
 
     * `no_pwd_sudo: boolean`
-      Flag of disabling promt password on using sudo command
+      Flag of disabling prompt password on using sudo command
 
   Full example: [defaults/main.yml](defaults/main.yml).
 
@@ -102,8 +106,10 @@ Role Variables
   `users_list_params` and/or `groups_list_params` are explicitly set.
 
   All managed sudo rules (user and group) are rendered into the
-  `/etc/sudoers.d/ansible_managed` file; the role does not modify the
-  existing `/etc/sudoers` content.
+  `/etc/sudoers.d/ansible_managed` file; the role does not add any
+  rules to the existing `/etc/sudoers` content. The file is created
+  from a template when it is absent, and a previously inserted legacy
+  managed block is removed from it by the migration (see below).
 
 Migration notes
 ---------------
@@ -116,7 +122,7 @@ no longer writes into `/etc/sudoers`: group rules from
 previously inserted block is removed from `/etc/sudoers` automatically
 on the next role run. No manual cleanup is required.
 
-Instalation
+Installation
 -----------
 
 Add **gudron.sudo** role to your *requirements* file.

@@ -2,12 +2,12 @@
 - name: Validate role input variables
   ansible.builtin.include_tasks: validate.yml
 
-- name: Include OS-specific variables.
+- name: Include OS-specific variables
   ansible.builtin.include_vars: "{{ ansible_distribution }}.yml"
   when:
     - ansible_distribution is defined
 
-- name: Include install package tasks depending on OS
+- name: Include installation and common preparation tasks
   ansible.builtin.include_tasks: "{{ task_name }}"
   loop:
     - install.yml
@@ -15,7 +15,7 @@
   loop_control:
     loop_var: task_name
 
-- name: Include prepare sudo config tasks depending on OS
+- name: Include OS-specific preparation tasks
   ansible.builtin.include_tasks:
     file: "{{ item }}"
   with_first_found:

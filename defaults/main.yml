@@ -1,6 +1,4 @@
 ---
-as_part:
-
 groups_list_params: []
 
 # Sudoers "Defaults" set rendered into the main sudoers file. Boolean
