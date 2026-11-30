@@ -9,6 +9,7 @@
     src: templates/etc/sudoers.j2
     dest: "{{ sudoers_path }}"
     mode: '0440'
+    validate: 'visudo -cf %s'
   when: not sudoer_st.stat.exists
 
 - name: Prepare sudoers.d ansible managed users config
@@ -16,6 +17,7 @@
     src: templates/etc/sudoers.d/sudoersd_tpl.j2
     dest: "{{ sudoersd_path }}"
     mode: '0440'
+    validate: 'visudo -cf %s'
 
 - name: Prepare sudo main config
   ansible.builtin.blockinfile:
@@ -24,3 +26,4 @@
     state: present
     marker: "# ANSIBLE MAGED BLOCK {mark}"
     backup: yes
+    validate: 'visudo -cf %s'
