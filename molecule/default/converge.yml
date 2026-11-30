@@ -1,0 +1,9 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    groups_list_params: '{{ molecule_test_groups }}'
+    users_list_params: '{{ molecule_test_users }}'
+  roles:
+    - role: gudron.sudo

@@ -1,0 +1,34 @@
+---
+- name: Prepare
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    # Facts are required to select OS-specific preparation tasks.
+    - name: Gather facts
+      ansible.builtin.setup:
+
+    # Minimal Alpine images do not ship the shadow package, so the
+    # group and user modules cannot manage groups and users there.
+    - name: Install shadow package on Alpine
+      community.general.apk:
+        name: shadow
+        state: present
+      when: ansible_distribution == 'Alpine'
+
+    # The sudo group must exist before the role adds users to it;
+    # minimal images may not provide it.
+    - name: Create sudo group
+      ansible.builtin.group:
+        name: sudo
+        state: present
+
+    # Test users must exist before the role manages their group
+    # membership.
+    - name: Create test users
+      ansible.builtin.user:
+        name: '{{ item.name }}'
+        state: present
+      loop: '{{ molecule_test_users }}'
+      loop_control:
+        label: '{{ item.name }}'

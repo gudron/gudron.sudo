@@ -1,0 +1,56 @@
+---
+driver:
+  name: docker
+
+platforms:
+  - name: ubuntu-26-04
+    image: geerlingguy/docker-ubuntu2604-ansible:latest
+    pre_build_image: true
+
+  - name: debian-13
+    image: geerlingguy/docker-debian13-ansible:latest
+    pre_build_image: true
+
+  - name: ubuntu-24-04
+    image: geerlingguy/docker-ubuntu2404-ansible:latest
+    pre_build_image: true
+
+  - name: debian-12
+    image: geerlingguy/docker-debian12-ansible:latest
+    pre_build_image: true
+
+  - name: alpine-3-23
+    image: alpine:3.23
+
+provisioner:
+  name: ansible
+  inventory:
+    group_vars:
+      all:
+        molecule_test_groups:
+          - name: wheel
+            no_pwd_sudo: true
+
+          - name: sudo
+            no_pwd_sudo: false
+
+          - name: test_sudo_group
+            no_pwd_sudo: false
+
+        molecule_test_users:
+          - name: test_sudo_user
+            is_sudo: true
+            no_pwd_sudo: false
+
+          - name: test_nopasswd_user
+            is_sudo: true
+            no_pwd_sudo: true
+
+          - name: test_regular_user
+            no_pwd_sudo: false
+
+scenario:
+  name: default
+
+verifier:
+  name: ansible

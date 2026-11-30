@@ -1,0 +1,125 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    molecule_sudo_users: >-
+      {{
+        molecule_test_users
+        | selectattr('is_sudo', 'defined')
+        | selectattr('is_sudo')
+        | list
+      }}
+    molecule_non_sudo_users: >-
+      {{
+        molecule_test_users
+        | rejectattr('is_sudo', 'defined')
+        | list
+      }}
+  tasks:
+    - name: Collect package facts
+      ansible.builtin.package_facts:
+
+    - name: Assert sudo package is installed
+      ansible.builtin.assert:
+        that:
+          - '"sudo" in ansible_facts.packages'
+        fail_msg: The sudo package is not installed.
+
+    - name: Validate sudoers file syntax
+      ansible.builtin.command: visudo -c
+      changed_when: false
+
+    - name: Check managed sudoers.d file
+      ansible.builtin.stat:
+        path: /etc/sudoers.d/ansible_managed
+      register: ansible_managed_stat
+
+    - name: Assert managed sudoers.d file exists
+      ansible.builtin.assert:
+        that:
+          - ansible_managed_stat.stat.exists
+          - ansible_managed_stat.stat.isreg
+        fail_msg: The /etc/sudoers.d/ansible_managed file does not exist.
+
+    - name: Slurp sudoers configuration files
+      ansible.builtin.slurp:
+        src: '{{ item }}'
+      loop:
+        - /etc/sudoers
+        - /etc/sudoers.d/ansible_managed
+      loop_control:
+        label: '{{ item }}'
+      register: sudoers_files
+
+    - name: Decode slurped sudoers configuration files
+      ansible.builtin.set_fact:
+        sudoers_content: '{{ sudoers_files.results[0].content | b64decode }}'
+        sudoersd_content: '{{ sudoers_files.results[1].content | b64decode }}'
+
+    - name: Assert sudoers.d entries match user parameters
+      ansible.builtin.assert:
+        that:
+          - >-
+            sudoersd_content is search('(?m)^' ~ item.name
+            ~ ' ALL=\(ALL:ALL\)\s*'
+            ~ (item.no_pwd_sudo | ternary('NOPASSWD:\s*', ''))
+            ~ 'ALL$')
+        fail_msg: 'No valid sudoers.d entry found for user {{ item.name }}.'
+      loop: '{{ molecule_test_users }}'
+      loop_control:
+        label: '{{ item.name }}'
+
+    - name: Assert sudoers contains the managed block marker
+      ansible.builtin.assert:
+        that:
+          - "'# ANSIBLE MAGED BLOCK' in sudoers_content"
+        fail_msg: The managed block marker is missing in /etc/sudoers.
+
+    - name: Assert sudoers entries match group parameters
+      ansible.builtin.assert:
+        that:
+          - >-
+            sudoers_content is search('(?m)^%' ~ item.name
+            ~ ' ALL=\(ALL:ALL\)\s*'
+            ~ (item.no_pwd_sudo | ternary('NOPASSWD:\s*', ''))
+            ~ 'ALL$')
+        fail_msg: 'No valid sudoers entry found for group {{ item.name }}.'
+      loop: '{{ molecule_test_groups }}'
+      loop_control:
+        label: '{{ item.name }}'
+
+    - name: Get group membership of sudo users
+      ansible.builtin.command: 'id -Gn {{ item.name }}'
+      loop: '{{ molecule_sudo_users }}'
+      loop_control:
+        label: '{{ item.name }}'
+      changed_when: false
+      register: sudo_users_groups
+
+    - name: Assert sudo users are members of the sudo group
+      ansible.builtin.assert:
+        that:
+          - '"sudo" in item.stdout.split()'
+        fail_msg: 'User {{ item.item.name }} is not a member of the sudo group.'
+      loop: '{{ sudo_users_groups.results }}'
+      loop_control:
+        label: '{{ item.item.name }}'
+
+    - name: Get group membership of non-sudo users
+      ansible.builtin.command: 'id -Gn {{ item.name }}'
+      loop: '{{ molecule_non_sudo_users }}'
+      loop_control:
+        label: '{{ item.name }}'
+      changed_when: false
+      register: non_sudo_users_groups
+
+    - name: Assert non-sudo users are not members of the sudo group
+      ansible.builtin.assert:
+        that:
+          - '"sudo" not in item.stdout.split()'
+        fail_msg: 'User {{ item.item.name }} must not be a member of the sudo group.'
+      loop: '{{ non_sudo_users_groups.results }}'
+      loop_control:
+        label: '{{ item.item.name }}'
