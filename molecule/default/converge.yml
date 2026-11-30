@@ -8,6 +8,30 @@
   roles:
     - role: gudron.sudo
 
+# Base images ship /etc/sudoers, so the main sudoers template task is
+# skipped there; rendering to an alternate path inside /etc exercises
+# the template, its write-time validation and the file permissions.
+# The play runs the full role, so the user/group parameters must match
+# the Converge play: otherwise the sudoers.d config template re-renders
+# /etc/sudoers.d/ansible_managed empty, which breaks idempotence.
+- name: Render the main sudoers file at an alternate path
+  hosts: all
+  become: true
+  vars:
+    groups_list_params: '{{ molecule_test_groups }}'  # noqa var-naming[no-role-prefix]
+    users_list_params: '{{ molecule_test_users }}'  # noqa var-naming[no-role-prefix]
+    sudoers_params:
+      path: /etc/sudoers.molecule
+      secure_path:
+        - /usr/local/sbin
+        - /usr/local/bin
+        - /usr/sbin
+        - /usr/bin
+        - /sbin
+        - /bin
+  roles:
+    - role: gudron.sudo
+
 # Each block below runs the role with input that must be rejected by the
 # role input validation; a rescued failure is asserted to carry the
 # expected validation message, and an unexpected success fails the play.
@@ -163,3 +187,70 @@
               {{ ansible_failed_result.msg | default('') }}
               {{ ansible_failed_result.results | default([])
                  | map(attribute='msg', default='') | join(' ') }}
+
+# Input that passes the role input validation but renders a
+# syntactically invalid sudoers file must be rejected by the write-time
+# visudo validation; the target file must stay uncreated and the real
+# /etc/sudoers must stay valid. A double quote in the logfile value
+# passes the input validation (only names and the sudoers path are
+# validated) but produces an unparseable Defaults line.
+- name: Test rejection of an invalid sudoers render
+  hosts: all
+  become: true
+  tasks:
+    - name: Run the role with a logfile value that breaks sudoers syntax
+      block:
+        - name: Include the role with a quote in the sudo logfile path
+          ansible.builtin.include_role:
+            name: gudron.sudo
+          vars:
+            sudo_defaults:  # noqa var-naming[no-role-prefix]
+              env_reset: true
+              logfile: '/var/log/sudo".log'
+              use_pty: true
+            sudoers_params:  # noqa var-naming[no-role-prefix]
+              path: /etc/sudoers.rejected
+              secure_path:
+                - /usr/local/sbin
+                - /usr/local/bin
+                - /usr/sbin
+                - /usr/bin
+                - /sbin
+                - /bin
+
+        - name: Stop when the invalid sudoers render is accepted
+          ansible.builtin.fail:
+            msg: The role unexpectedly completed without a validation error.
+      rescue:
+        - name: Assert the invalid sudoers render is rejected
+          ansible.builtin.assert:
+            fail_msg: >-
+              The role was expected to reject the invalid sudoers render
+              at the write-time validation, but failed differently:
+              {{ validation_failure_output | default('<no failure message>') }}
+            quiet: true
+            that:
+              - validation_failure_output is search('failed to validate')
+          vars:
+            validation_failure_output: >-
+              {{ ansible_failed_result.msg | default('') }}
+              {{ ansible_failed_result.results | default([])
+                 | map(attribute='msg', default='') | join(' ') }}
+
+        - name: Check the rejected sudoers file
+          ansible.builtin.stat:
+            path: /etc/sudoers.rejected
+          register: rejected_sudoers_stat
+
+        - name: Assert the rejected sudoers file was not created
+          ansible.builtin.assert:
+            fail_msg: >-
+              The rejected sudoers file was created despite the failed
+              write-time validation.
+            quiet: true
+            that:
+              - not rejected_sudoers_stat.stat.exists
+
+        - name: Validate the real sudoers file syntax
+          ansible.builtin.command: visudo -c
+          changed_when: false

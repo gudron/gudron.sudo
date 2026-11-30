@@ -13,9 +13,11 @@
       }}
     molecule_non_sudo_users: >-
       {{
-        molecule_test_users
-        | rejectattr('is_sudo', 'defined')
-        | list
+        (molecule_test_users | rejectattr('is_sudo', 'defined') | list)
+        + (molecule_test_users
+           | selectattr('is_sudo', 'defined')
+           | rejectattr('is_sudo')
+           | list)
       }}
   tasks:
     - name: Collect package facts
@@ -52,6 +54,21 @@
         fail_msg: >-
           The /etc/sudoers.d/ansible_managed file must be owned by
           root:root with mode 0440.
+
+    - name: Check main sudoers file
+      ansible.builtin.stat:
+        path: /etc/sudoers
+      register: sudoers_stat
+
+    - name: Assert main sudoers file permissions
+      ansible.builtin.assert:
+        that:
+          - sudoers_stat.stat.pw_name == 'root'
+          - sudoers_stat.stat.gr_name == 'root'
+          - sudoers_stat.stat.mode == '0440'
+        fail_msg: >-
+          The /etc/sudoers file must be owned by root:root with mode
+          0440.
 
     - name: Slurp sudoers configuration files
       ansible.builtin.slurp:
@@ -104,6 +121,52 @@
           - not (sudoers_content is search('(?m)^Defaults\s+secure_path="[^"]*::'))
           - not (sudoers_content is search('(?m)^Defaults\s+secure_path="[^"]*:"'))
         fail_msg: The secure_path value in /etc/sudoers contains empty elements.
+
+    # The main sudoers template is rendered to an alternate path during
+    # converge because base images already ship /etc/sudoers.
+    - name: Check rendered sudoers file
+      ansible.builtin.stat:
+        path: /etc/sudoers.molecule
+      register: rendered_sudoers_stat
+
+    - name: Assert rendered sudoers file permissions
+      ansible.builtin.assert:
+        that:
+          - rendered_sudoers_stat.stat.exists
+          - rendered_sudoers_stat.stat.isreg
+          - rendered_sudoers_stat.stat.pw_name == 'root'
+          - rendered_sudoers_stat.stat.gr_name == 'root'
+          - rendered_sudoers_stat.stat.mode == '0440'
+        fail_msg: >-
+          The rendered sudoers file /etc/sudoers.molecule must exist, be
+          owned by root:root and have mode 0440.
+
+    - name: Validate rendered sudoers file syntax
+      ansible.builtin.command: visudo -cf /etc/sudoers.molecule
+      changed_when: false
+
+    - name: Slurp rendered sudoers file
+      ansible.builtin.slurp:
+        src: /etc/sudoers.molecule
+      register: rendered_sudoers_file
+
+    - name: Decode rendered sudoers file
+      ansible.builtin.set_fact:
+        rendered_sudoers_content: '{{ rendered_sudoers_file.content | b64decode }}'
+
+    - name: Assert rendered sudoers file contains hardening defaults
+      ansible.builtin.assert:
+        that:
+          - rendered_sudoers_content is search('(?m)^Defaults\s+use_pty$')
+          - rendered_sudoers_content is search('(?m)^Defaults\s+env_reset$')
+          - rendered_sudoers_content is search('(?m)^Defaults\s+logfile="/var/log/sudo\.log"$')
+          - >-
+            (rendered_sudoers_content
+             | regex_findall('(?m)^Defaults\s+secure_path=') | length) == 1
+        fail_msg: >-
+          The rendered sudoers file must contain the use_pty, env_reset
+          and logfile hardening defaults and exactly one secure_path
+          entry.
 
     - name: Assert sudoers.d entries match group parameters
       ansible.builtin.assert:

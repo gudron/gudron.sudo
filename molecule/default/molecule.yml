@@ -49,6 +49,10 @@ provisioner:
           - name: test_regular_user
             no_pwd_sudo: false
 
+          - name: test_explicit_non_sudo_user
+            is_sudo: false
+            no_pwd_sudo: false
+
 scenario:
   name: default
 
