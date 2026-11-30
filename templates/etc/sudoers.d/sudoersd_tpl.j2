@@ -1,3 +1,5 @@
 {% for user in users_list_params %}
+{% if user.is_sudo is defined and user.is_sudo %}
 {{ user.name }} ALL=(ALL:ALL) {% if user['no_pwd_sudo'] %} NOPASSWD: {% endif %}ALL
+{% endif %}
 {% endfor %}

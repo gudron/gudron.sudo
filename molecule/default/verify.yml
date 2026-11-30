@@ -67,7 +67,16 @@
             ~ (item.no_pwd_sudo | ternary('NOPASSWD:\s*', ''))
             ~ 'ALL$')
         fail_msg: 'No valid sudoers.d entry found for user {{ item.name }}.'
-      loop: '{{ molecule_test_users }}'
+      loop: '{{ molecule_sudo_users }}'
+      loop_control:
+        label: '{{ item.name }}'
+
+    - name: Assert sudoers.d contains no entries for non-sudo users
+      ansible.builtin.assert:
+        that:
+          - not (sudoersd_content is search('(?m)^' ~ item.name ~ '\s+ALL='))
+        fail_msg: 'Unexpected sudoers.d entry found for non-sudo user {{ item.name }}.'
+      loop: '{{ molecule_non_sudo_users }}'
       loop_control:
         label: '{{ item.name }}'
 

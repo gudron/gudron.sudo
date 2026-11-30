@@ -33,6 +33,11 @@ Role Variables
     * `name: string`
       User name
 
+    * `is_sudo: boolean`
+      Flag marking the user as a sudo user. When the flag is omitted or
+      set to `false`, the user gets no entry in the managed sudoers.d
+      file and is not added to the sudo group.
+
     * `no_pwd_sudo: boolean`
       Flag of disabling promt password on using sudo command
 
