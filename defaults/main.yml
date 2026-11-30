@@ -2,7 +2,7 @@
 sudoers_params:
 #  path: /usr/etc/sudoers
 
-as_part: 
+as_part:
 
 groups_list_params:
   - name: wheel

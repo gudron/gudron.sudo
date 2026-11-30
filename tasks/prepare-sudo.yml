@@ -1,6 +1,6 @@
 ---
 - name: Stat file sudoers file
-  stat:
+  ansible.builtin.stat:
     path: "{{ sudoers_path }}"
   register: sudoer_st
 
