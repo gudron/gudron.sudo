@@ -3,6 +3,17 @@ gudron.sudo
 
 Ansible role for install sudo package and manage sudo privelegies
 
+Supported platforms
+-------------------
+
+The role is automatically tested with Molecule on the following platforms:
+
+  * Ubuntu 26.04, 24.04
+  * Debian 13, 12
+  * Alpine 3.23
+
+Older releases may still work but are no longer covered by automated tests.
+
 Role Variables
 --------------
 
