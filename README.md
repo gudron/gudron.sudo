@@ -53,10 +53,24 @@ Role Variables
   Full example: [defaults/main.yml](defaults/main.yml).
 
   With the default values the role grants no privileges: no users are
-  added to the sudo group, no user entries are created in the managed
-  sudoers.d file, and no group entries are added to the sudoers
-  configuration. Privileges are granted only when `users_list_params`
-  and/or `groups_list_params` are explicitly set.
+  added to the sudo group, and no user or group entries are created in
+  the managed sudoers.d file. Privileges are granted only when
+  `users_list_params` and/or `groups_list_params` are explicitly set.
+
+  All managed sudo rules (user and group) are rendered into the
+  `/etc/sudoers.d/ansible_managed` file; the role does not modify the
+  existing `/etc/sudoers` content.
+
+Migration notes
+---------------
+
+Older versions of the role appended group rules to the end of
+`/etc/sudoers` inside a `# ANSIBLE MAGED BLOCK` marked block. The role
+no longer writes into `/etc/sudoers`: group rules from
+`groups_list_params` now live in the managed
+`/etc/sudoers.d/ansible_managed` file together with user rules, and a
+previously inserted block is removed from `/etc/sudoers` automatically
+on the next role run. No manual cleanup is required.
 
 Instalation
 -----------

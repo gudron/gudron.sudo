@@ -80,11 +80,11 @@
       loop_control:
         label: '{{ item.name }}'
 
-    - name: Assert sudoers contains the managed block marker
+    - name: Assert legacy managed block marker is absent from sudoers
       ansible.builtin.assert:
         that:
-          - "'# ANSIBLE MAGED BLOCK' in sudoers_content"
-        fail_msg: The managed block marker is missing in /etc/sudoers.
+          - "'# ANSIBLE MAGED BLOCK' not in sudoers_content"
+        fail_msg: The legacy managed block marker is still present in /etc/sudoers.
 
     - name: Assert sudoers secure_path has no empty elements
       ansible.builtin.assert:
@@ -95,15 +95,15 @@
           - not (sudoers_content is search('(?m)^Defaults\s+secure_path="[^"]*:"'))
         fail_msg: The secure_path value in /etc/sudoers contains empty elements.
 
-    - name: Assert sudoers entries match group parameters
+    - name: Assert sudoers.d entries match group parameters
       ansible.builtin.assert:
         that:
           - >-
-            sudoers_content is search('(?m)^%' ~ item.name
+            sudoersd_content is search('(?m)^%' ~ item.name
             ~ ' ALL=\(ALL:ALL\)\s*'
             ~ (item.no_pwd_sudo | ternary('NOPASSWD:\s*', ''))
             ~ 'ALL$')
-        fail_msg: 'No valid sudoers entry found for group {{ item.name }}.'
+        fail_msg: 'No valid sudoers.d entry found for group {{ item.name }}.'
       loop: '{{ molecule_test_groups }}'
       loop_control:
         label: '{{ item.name }}'

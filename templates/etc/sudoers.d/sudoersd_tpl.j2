@@ -3,3 +3,6 @@
 {{ user.name }} ALL=(ALL:ALL) {% if user['no_pwd_sudo'] %} NOPASSWD: {% endif %}ALL
 {% endif %}
 {% endfor %}
+{% for group in groups_list_params %}
+%{{ group.name }} ALL=(ALL:ALL) {% if group['no_pwd_sudo'] %} NOPASSWD: {% endif %}ALL
+{% endfor %}

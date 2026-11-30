@@ -32,3 +32,24 @@
       loop: '{{ molecule_test_users }}'
       loop_control:
         label: '{{ item.name }}'
+
+    # Minimal images (e.g. Alpine) may not have /etc/sudoers yet
+    # because sudo is not installed at prepare stage;
+    # blockinfile fails when the target file does not exist.
+    - name: Stat sudoers file
+      ansible.builtin.stat:
+        path: /etc/sudoers
+      register: sudoer_st
+
+    # Older role versions appended group rules to the main sudoers
+    # file inside a marked block; recreate such a block so the run
+    # exercises its removal. No validate: visudo is not installed yet
+    # at this point on minimal images.
+    - name: Insert legacy managed block into sudoers file
+      ansible.builtin.blockinfile:
+        path: /etc/sudoers
+        marker: '# ANSIBLE MAGED BLOCK {mark}'
+        block: |
+          %test_sudo_group ALL=(ALL:ALL) NOPASSWD: ALL
+        state: present
+      when: sudoer_st.stat.exists

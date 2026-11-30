@@ -1,5 +1,5 @@
 ---
-- name: Stat file sudoers file
+- name: Stat sudoers file
   ansible.builtin.stat:
     path: "{{ sudoers_path }}"
   register: sudoer_st
@@ -12,18 +12,20 @@
     validate: 'visudo -cf %s'
   when: not sudoer_st.stat.exists
 
-- name: Prepare sudoers.d ansible managed users config
+# Older role versions appended group rules to the main sudoers file
+# inside a marked block; drop that block so the role leaves the main
+# sudoers file untouched.
+- name: Remove legacy managed block from sudoers file
+  ansible.builtin.blockinfile:
+    path: "{{ sudoers_path }}"
+    marker: '# ANSIBLE MAGED BLOCK {mark}'
+    state: absent
+    validate: 'visudo -cf %s'
+  when: sudoer_st.stat.exists
+
+- name: Prepare sudoers.d ansible managed config
   ansible.builtin.template:
     src: templates/etc/sudoers.d/sudoersd_tpl.j2
     dest: "{{ sudoersd_path }}"
     mode: '0440'
-    validate: 'visudo -cf %s'
-
-- name: Prepare sudo main config
-  ansible.builtin.blockinfile:
-    content: "{{ lookup('template', 'templates/etc/sudoers_part.j2') }}"
-    dest: "{{ sudoers_path }}"
-    state: present
-    marker: "# ANSIBLE MAGED BLOCK {mark}"
-    backup: yes
     validate: 'visudo -cf %s'
