@@ -19,6 +19,50 @@ Role Variables
 
 ### General variables
 
+  * `sudo_defaults: dict`
+    Sudoers `Defaults` settings rendered into the main sudoers file.
+    Boolean values render as flags (`true` -> `Defaults <key>`,
+    `false` -> `Defaults !<key>`), any other value renders as
+    `Defaults <key>="<value>"`.
+
+    * `env_reset: true`
+      Reset the environment to a minimal set when running commands
+      via sudo.
+
+    * `logfile: /var/log/sudo.log`
+      Log sudo sessions to a dedicated file. A dedicated log file is
+      used instead of `syslog` because it works without a running
+      syslog daemon (e.g. in minimal containers).
+
+    * `mail_badpass: true`
+      Send mail on unsuccessful password attempts. The recipient
+      defaults to root; set `mailto` to change it. Without a
+      configured MTA no mail is sent.
+
+    * `passwd_timeout: 5`
+      Password prompt timeout in minutes.
+
+    * `timestamp_timeout: 5`
+      Sudo credential cache timeout in minutes.
+
+    * `use_pty: true`
+      Run sudo commands in a pseudo-terminal, isolating the session
+      input/output from the invoking terminal.
+
+    Overriding `sudo_defaults` replaces the whole dict, so include
+    every desired setting when overriding. The `secure_path` setting
+    is not part of this dict; it is managed via
+    `sudoers_params.secure_path` and must not be set in
+    `sudo_defaults`.
+
+    Example — log to syslog instead of a dedicated file:
+
+        sudo_defaults:
+          env_reset: true
+          mail_badpass: true
+          syslog: authpriv
+          use_pty: true
+
   * `sudoers_params: dict`
     Dict with main parameters of sudoers file. Like `path`, `secure_path` and etc.
 

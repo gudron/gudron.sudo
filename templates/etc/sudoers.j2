@@ -1,7 +1,16 @@
 {{ ansible_managed | comment }}
 
-Defaults	env_reset
-Defaults	mail_badpass
+{# Render the Defaults set from the sudo_defaults variable: boolean
+    true renders a bare flag, boolean false a negated flag, any other
+    value renders as key="value". A secure_path key is skipped here
+    because secure_path is rendered as a dedicated line below from
+    sudoers_params.secure_path, keeping exactly one secure_path entry. -#}
+{% for key, value in sudo_defaults | dictsort if key != 'secure_path' -%}
+{% if value is sameas true %}Defaults	{{ key }}
+{% elif value is sameas false %}Defaults	!{{ key }}
+{% else %}Defaults	{{ key }}="{{ value }}"
+{% endif -%}
+{% endfor -%}
 Defaults	secure_path="{{ sudoers_params.secure_path | join(':') }}"
 
 root	ALL=(ALL:ALL) ALL

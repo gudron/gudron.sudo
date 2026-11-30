@@ -1,4 +1,23 @@
 ---
+as_part:
+
+groups_list_params: []
+
+# Sudoers "Defaults" set rendered into the main sudoers file. Boolean
+# true renders a bare flag, boolean false a negated flag, any other
+# value renders as key="value". The secure_path setting is not part of
+# this dict; it is rendered from sudoers_params.secure_path.
+sudo_defaults:
+  env_reset: true
+  # Log sudo sessions to a dedicated file; unlike syslog this works
+  # without a running syslog daemon.
+  logfile: /var/log/sudo.log
+  mail_badpass: true
+  # Password prompt and credential cache timeouts in minutes.
+  passwd_timeout: 5
+  timestamp_timeout: 5
+  use_pty: true
+
 sudoers_params:
   # path: /usr/etc/sudoers
   secure_path:
@@ -8,9 +27,5 @@ sudoers_params:
     - /usr/bin
     - /sbin
     - /bin
-
-as_part:
-
-groups_list_params: []
 
 users_list_params: []
