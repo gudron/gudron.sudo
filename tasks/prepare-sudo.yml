@@ -8,14 +8,14 @@
   ansible.builtin.template:
     src: templates/etc/sudoers.j2
     dest: "{{ sudoers_path }}"
-    mode: "u=r,g=r"
+    mode: '0440'
   when: not sudoer_st.stat.exists
 
 - name: Prepare sudoers.d ansible managed users config
   ansible.builtin.template:
     src: templates/etc/sudoers.d/sudoersd_tpl.j2
     dest: "{{ sudoersd_path }}"
-    mode: "u=r,g=r"
+    mode: '0440'
 
 - name: Prepare sudo main config
   ansible.builtin.blockinfile:
