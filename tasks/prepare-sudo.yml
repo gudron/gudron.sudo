@@ -8,7 +8,9 @@
   ansible.builtin.template:
     src: templates/etc/sudoers.j2
     dest: "{{ sudoers_path }}"
+    group: root
     mode: '0440'
+    owner: root
     validate: 'visudo -cf %s'
   when: not sudoer_st.stat.exists
 
@@ -27,5 +29,7 @@
   ansible.builtin.template:
     src: templates/etc/sudoers.d/sudoersd_tpl.j2
     dest: "{{ sudoersd_path }}"
+    group: root
     mode: '0440'
+    owner: root
     validate: 'visudo -cf %s'

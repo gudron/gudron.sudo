@@ -43,6 +43,16 @@
           - ansible_managed_stat.stat.isreg
         fail_msg: The /etc/sudoers.d/ansible_managed file does not exist.
 
+    - name: Assert managed sudoers.d file permissions
+      ansible.builtin.assert:
+        that:
+          - ansible_managed_stat.stat.pw_name == 'root'
+          - ansible_managed_stat.stat.gr_name == 'root'
+          - ansible_managed_stat.stat.mode == '0440'
+        fail_msg: >-
+          The /etc/sudoers.d/ansible_managed file must be owned by
+          root:root with mode 0440.
+
     - name: Slurp sudoers configuration files
       ansible.builtin.slurp:
         src: '{{ item }}'
