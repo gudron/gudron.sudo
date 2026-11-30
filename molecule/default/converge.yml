@@ -7,3 +7,159 @@
     users_list_params: '{{ molecule_test_users }}'
   roles:
     - role: gudron.sudo
+
+# Each block below runs the role with input that must be rejected by the
+# role input validation; a rescued failure is asserted to carry the
+# expected validation message, and an unexpected success fails the play.
+- name: Test rejection of invalid role input
+  hosts: all
+  become: true
+  tasks:
+    - name: Run the role with an invalid user name
+      block:
+        - name: Include the role with an invalid user name
+          ansible.builtin.include_role:
+            name: gudron.sudo
+          vars:
+            users_list_params:  # noqa var-naming[no-role-prefix]
+              - name: "ops ALL=(ALL) NOPASSWD:ALL\n%evil"
+                is_sudo: true
+
+        - name: Stop when the invalid user name is accepted
+          ansible.builtin.fail:
+            msg: The role unexpectedly completed without a validation error.
+      rescue:
+        - name: Assert the invalid user name is rejected
+          ansible.builtin.assert:
+            fail_msg: >-
+              The role was expected to reject the invalid user name with a
+              clear validation message, but failed differently:
+              {{ validation_failure_output | default('<no failure message>') }}
+            quiet: true
+            that:
+              - validation_failure_output is search('Invalid user name')
+              - validation_failure_output is search('ops ALL=')
+          vars:
+            validation_failure_output: >-
+              {{ ansible_failed_result.msg | default('') }}
+              {{ ansible_failed_result.results | default([])
+                 | map(attribute='msg', default='') | join(' ') }}
+
+    - name: Run the role with a user name containing a trailing newline
+      block:
+        - name: Include the role with a user name containing a trailing newline
+          ansible.builtin.include_role:
+            name: gudron.sudo
+          vars:
+            users_list_params:  # noqa var-naming[no-role-prefix]
+              - name: "ops\n"
+                is_sudo: true
+
+        - name: Stop when the newline user name is accepted
+          ansible.builtin.fail:
+            msg: The role unexpectedly completed without a validation error.
+      rescue:
+        - name: Assert the newline user name is rejected
+          ansible.builtin.assert:
+            fail_msg: >-
+              The role was expected to reject a user name with a trailing
+              newline with a clear validation message, but failed
+              differently:
+              {{ validation_failure_output | default('<no failure message>') }}
+            quiet: true
+            that:
+              - validation_failure_output is search('Invalid user name')
+          vars:
+            validation_failure_output: >-
+              {{ ansible_failed_result.msg | default('') }}
+              {{ ansible_failed_result.results | default([])
+                 | map(attribute='msg', default='') | join(' ') }}
+
+    - name: Run the role with an invalid group name
+      block:
+        - name: Include the role with an invalid group name
+          ansible.builtin.include_role:
+            name: gudron.sudo
+          vars:
+            groups_list_params:  # noqa var-naming[no-role-prefix]
+              - name: 'wheel ALL=(ALL) NOPASSWD:ALL'
+                no_pwd_sudo: true
+
+        - name: Stop when the invalid group name is accepted
+          ansible.builtin.fail:
+            msg: The role unexpectedly completed without a validation error.
+      rescue:
+        - name: Assert the invalid group name is rejected
+          ansible.builtin.assert:
+            fail_msg: >-
+              The role was expected to reject the invalid group name with a
+              clear validation message, but failed differently:
+              {{ validation_failure_output | default('<no failure message>') }}
+            quiet: true
+            that:
+              - validation_failure_output is search('Invalid group name')
+              - validation_failure_output is search('wheel ALL=')
+          vars:
+            validation_failure_output: >-
+              {{ ansible_failed_result.msg | default('') }}
+              {{ ansible_failed_result.results | default([])
+                 | map(attribute='msg', default='') | join(' ') }}
+
+    - name: Run the role with a sudoers path outside /etc
+      block:
+        - name: Include the role with a sudoers path outside /etc
+          ansible.builtin.include_role:
+            name: gudron.sudo
+          vars:
+            sudoers_params:  # noqa var-naming[no-role-prefix]
+              path: /tmp/managed-sudoers
+
+        - name: Stop when the sudoers path outside /etc is accepted
+          ansible.builtin.fail:
+            msg: The role unexpectedly completed without a validation error.
+      rescue:
+        - name: Assert the sudoers path outside /etc is rejected
+          ansible.builtin.assert:
+            fail_msg: >-
+              The role was expected to reject a sudoers path outside /etc
+              with a clear validation message, but failed differently:
+              {{ validation_failure_output | default('<no failure message>') }}
+            quiet: true
+            that:
+              - validation_failure_output is search('Invalid sudoers_params.path')
+              - validation_failure_output is search('/tmp/managed-sudoers')
+          vars:
+            validation_failure_output: >-
+              {{ ansible_failed_result.msg | default('') }}
+              {{ ansible_failed_result.results | default([])
+                 | map(attribute='msg', default='') | join(' ') }}
+
+    - name: Run the role with a sudoers path containing traversal
+      block:
+        - name: Include the role with a sudoers path containing traversal
+          ansible.builtin.include_role:
+            name: gudron.sudo
+          vars:
+            sudoers_params:  # noqa var-naming[no-role-prefix]
+              path: /etc/../tmp/managed-sudoers
+
+        - name: Stop when the traversal sudoers path is accepted
+          ansible.builtin.fail:
+            msg: The role unexpectedly completed without a validation error.
+      rescue:
+        - name: Assert the traversal sudoers path is rejected
+          ansible.builtin.assert:
+            fail_msg: >-
+              The role was expected to reject a sudoers path with traversal
+              components with a clear validation message, but failed
+              differently:
+              {{ validation_failure_output | default('<no failure message>') }}
+            quiet: true
+            that:
+              - validation_failure_output is search('Invalid sudoers_params.path')
+              - validation_failure_output is search('/etc/../tmp/managed-sudoers')
+          vars:
+            validation_failure_output: >-
+              {{ ansible_failed_result.msg | default('') }}
+              {{ ansible_failed_result.results | default([])
+                 | map(attribute='msg', default='') | join(' ') }}

@@ -1,4 +1,7 @@
 ---
+- name: Validate role input variables
+  ansible.builtin.include_tasks: validate.yml
+
 - name: Include OS-specific variables.
   ansible.builtin.include_vars: "{{ ansible_distribution }}.yml"
   when:

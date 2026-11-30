@@ -1,0 +1,44 @@
+---
+# Names and paths below are rendered verbatim into sudoers and used as
+# template destinations, so unsafe values must be rejected before any
+# task changes the host.
+
+- name: Validate user names in users_list_params
+  ansible.builtin.assert:
+    fail_msg: >-
+      Invalid user name in users_list_params:
+      "{{ item.name | default('<undefined>') }}".
+      User names must match the pattern ^[a-z_][a-z0-9_-]*\Z.
+    quiet: true
+    that:
+      - (item.name | default('')) is match('^[a-z_][a-z0-9_-]*\Z')
+  loop: '{{ users_list_params | default([]) }}'
+  loop_control:
+    label: '{{ item.name | default(''<undefined>'') }}'
+    loop_var: item
+
+- name: Validate group names in groups_list_params
+  ansible.builtin.assert:
+    fail_msg: >-
+      Invalid group name in groups_list_params:
+      "{{ item.name | default('<undefined>') }}".
+      Group names must match the pattern ^[a-z_][a-z0-9_-]*\Z.
+    quiet: true
+    that:
+      - (item.name | default('')) is match('^[a-z_][a-z0-9_-]*\Z')
+  loop: '{{ groups_list_params | default([]) }}'
+  loop_control:
+    label: '{{ item.name | default(''<undefined>'') }}'
+    loop_var: item
+
+- name: Validate the sudoers file path
+  ansible.builtin.assert:
+    fail_msg: >-
+      Invalid sudoers_params.path: "{{ sudoers_params.path }}".
+      The sudoers path must be an absolute path inside /etc
+      without .. traversal components.
+    quiet: true
+    that:
+      - sudoers_params.path is match('^/etc/[a-zA-Z0-9_./-]+\Z')
+      - "'..' not in sudoers_params.path.split('/')"
+  when: sudoers_params.path is defined
