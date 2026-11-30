@@ -11,13 +11,6 @@ sudoers_params:
 
 as_part:
 
-groups_list_params:
-  - name: wheel
-    no_pwd_sudo: True
+groups_list_params: []
 
-  - name: sudo
-    no_pwd_sudo: False
-
-users_list_params:
-  - name: example_user
-    no_pwd_sudo: False
+users_list_params: []

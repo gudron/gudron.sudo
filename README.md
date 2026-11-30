@@ -28,7 +28,7 @@ Role Variables
       Default: `['/usr/local/sbin', '/usr/local/bin', '/usr/sbin', '/usr/bin', '/sbin', '/bin']`.
     
   * `users_list_params: list` 
-    List of sudo users parameters
+    List of user parameters. Default: `[]`.
 
     * `name: string`
       User name
@@ -42,7 +42,7 @@ Role Variables
       Flag of disabling promt password on using sudo command
 
   * `groups_list_params: list` 
-    List of sudo groups parameters 
+    List of sudo groups parameters. Default: `[]`.
     
     * `name: string`
       User name
@@ -51,6 +51,12 @@ Role Variables
       Flag of disabling promt password on using sudo command
 
   Full example: [defaults/main.yml](defaults/main.yml).
+
+  With the default values the role grants no privileges: no users are
+  added to the sudo group, no user entries are created in the managed
+  sudoers.d file, and no group entries are added to the sudoers
+  configuration. Privileges are granted only when `users_list_params`
+  and/or `groups_list_params` are explicitly set.
 
 Instalation
 -----------
@@ -81,10 +87,41 @@ Example Playbook
           vars: 
             users_list_params:
               - name: ansible_example
-                no_pwd_sudo: False
+                is_sudo: true
+                no_pwd_sudo: false
             groups_list_params:
               - name: wheel
-                no_pwd_sudo: True
+                no_pwd_sudo: false
+
+Additional Examples
+-------------------
+
+Grant full sudo to a user (password required for sudo commands):
+
+    users_list_params:
+      - name: example_user
+        is_sudo: true
+        no_pwd_sudo: false
+
+Grant sudo to groups:
+
+    groups_list_params:
+      - name: sudo
+        no_pwd_sudo: false
+      - name: wheel
+        no_pwd_sudo: false
+
+Setting `no_pwd_sudo: true` disables the password prompt on sudo usage,
+turning the affected users/groups into passwordless root. Use it only as
+an explicit, documented risk decision and never as a default:
+
+    users_list_params:
+      - name: deploy
+        is_sudo: true
+        no_pwd_sudo: true
+    groups_list_params:
+      - name: wheel
+        no_pwd_sudo: true
 
 License
 -------
