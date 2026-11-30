@@ -77,6 +77,15 @@
           - "'# ANSIBLE MAGED BLOCK' in sudoers_content"
         fail_msg: The managed block marker is missing in /etc/sudoers.
 
+    - name: Assert sudoers secure_path has no empty elements
+      ansible.builtin.assert:
+        that:
+          - sudoers_content is search('(?m)^Defaults\s+secure_path="')
+          - not (sudoers_content is search('(?m)^Defaults\s+secure_path=":'))
+          - not (sudoers_content is search('(?m)^Defaults\s+secure_path="[^"]*::'))
+          - not (sudoers_content is search('(?m)^Defaults\s+secure_path="[^"]*:"'))
+        fail_msg: The secure_path value in /etc/sudoers contains empty elements.
+
     - name: Assert sudoers entries match group parameters
       ansible.builtin.assert:
         that:

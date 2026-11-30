@@ -1,6 +1,13 @@
 ---
 sudoers_params:
-#  path: /usr/etc/sudoers
+  # path: /usr/etc/sudoers
+  secure_path:
+    - /usr/local/sbin
+    - /usr/local/bin
+    - /usr/sbin
+    - /usr/bin
+    - /sbin
+    - /bin
 
 as_part:
 

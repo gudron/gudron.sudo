@@ -21,6 +21,11 @@ Role Variables
 
   * `sudoers_params: dict`
     Dict with main parameters of sudoers file. Like `path`, `secure_path` and etc.
+
+    * `secure_path: list`
+      List of directories for the `secure_path` sudoers setting.
+      The list is joined with `:` when rendered, so no element may be empty.
+      Default: `['/usr/local/sbin', '/usr/local/bin', '/usr/sbin', '/usr/bin', '/sbin', '/bin']`.
     
   * `users_list_params: list` 
     List of sudo users parameters
