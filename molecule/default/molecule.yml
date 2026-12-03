@@ -15,6 +15,10 @@ platforms:
     image: geerlingguy/docker-ubuntu2404-ansible:latest
     pre_build_image: true
 
+  - name: ubuntu-22-04
+    image: geerlingguy/docker-ubuntu2204-ansible:latest
+    pre_build_image: true
+
   - name: debian-12
     image: geerlingguy/docker-debian12-ansible:latest
     pre_build_image: true
