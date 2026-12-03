@@ -23,6 +23,14 @@ platforms:
     image: geerlingguy/docker-debian12-ansible:latest
     pre_build_image: true
 
+  - name: debian-11
+    image: geerlingguy/docker-debian11-ansible:latest
+    pre_build_image: true
+
+  - name: debian-10
+    image: geerlingguy/docker-debian10-ansible:latest
+    pre_build_image: true
+
   - name: alpine-3-23
     image: alpine:3.23
 
