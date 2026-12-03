@@ -8,8 +8,8 @@ Supported platforms
 
 The role is automatically tested with Molecule on the following platforms:
 
-  * Ubuntu 26.04, 24.04
-  * Debian 13, 12
+  * Ubuntu 26.04, 24.04, 22.04
+  * Debian 13, 12, 11, 10
   * Alpine 3.23
 
 Older releases may still work but are no longer covered by automated tests.
