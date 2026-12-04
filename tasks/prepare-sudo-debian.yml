@@ -1,12 +1,20 @@
 ---
+# The loop iterates over user names only: loop results echo the loop
+# variable, so looping over full user dicts would leak the user
+# passwords into verbose output.
 - name: Add user to sudo group
   ansible.builtin.user:
-    name: "{{ user.name }}"
+    name: '{{ item }}'
+    state: present
     groups: sudo
-    append: yes
-  when:
-    - user.is_sudo is defined
-    - user.is_sudo
-  loop: "{{ users_list_params }}"
+    append: true
+  loop: >-
+    {{
+      users_list_params
+      | selectattr('is_sudo', 'defined')
+      | selectattr('is_sudo')
+      | map(attribute='name')
+      | list
+    }}
   loop_control:
-    loop_var: user
+    label: '{{ item }}'

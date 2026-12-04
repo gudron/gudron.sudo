@@ -3,6 +3,22 @@
 # template destinations, so unsafe values must be rejected before any
 # task changes the host.
 
+# Strip secret fields (password, password_hash, ...) from user items
+# before looping: per-item loop output echoes the loop variable, so
+# the assertion must iterate over sanitized dicts to keep secrets out
+# of logs. Name validation is all this role needs, so only "name" is
+# kept.
+- name: Build sanitized user list for validation
+  ansible.builtin.set_fact:
+    users_list_params_validated: >-
+      {{
+        (users_list_params | default([]))
+        | map('dict2items')
+        | map('selectattr', 'key', 'in', ['name'])
+        | map('items2dict')
+        | list
+      }}
+
 - name: Validate user names in users_list_params
   ansible.builtin.assert:
     fail_msg: >-
@@ -12,7 +28,7 @@
     quiet: true
     that:
       - (item.name | default('')) is match('^[a-z_][a-z0-9_-]*\Z')
-  loop: '{{ users_list_params | default([]) }}'
+  loop: '{{ users_list_params_validated }}'
   loop_control:
     label: '{{ item.name | default(''<undefined>'') }}'
     loop_var: item
