@@ -51,14 +51,16 @@
         state: present
 
     # Test users must exist before the role manages their group
-    # membership.
+    # membership. The loop iterates over user names only: loop results
+    # echo the loop variable, so looping over full user dicts would
+    # leak the fixture passwords into verbose output.
     - name: Create test users
       ansible.builtin.user:
-        name: '{{ item.name }}'
+        name: '{{ item }}'
         state: present
-      loop: '{{ molecule_test_users }}'
+      loop: '{{ molecule_test_users | map(attribute="name") | list }}'
       loop_control:
-        label: '{{ item.name }}'
+        label: '{{ item }}'
 
     # Minimal images (e.g. Alpine) may not have /etc/sudoers yet
     # because sudo is not installed at prepare stage;

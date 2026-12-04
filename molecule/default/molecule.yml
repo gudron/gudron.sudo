@@ -36,6 +36,18 @@ platforms:
 
 provisioner:
   name: ansible
+  options:
+    # Verbose output makes the leaked-secret scan of the run log
+    # meaningful: more task detail is captured, while no_log keeps
+    # protecting the secret-bearing tasks.
+    verbose: true
+  env:
+    # Every scenario run (create, prepare, converge, idempotence,
+    # verify) appends its output to this log; the path is relative to
+    # the scenario directory, which is the working directory of all
+    # scenario runs. The verify stage scans the log for leaked test
+    # passwords and removes it afterwards.
+    ANSIBLE_LOG_PATH: ./ansible-output.log
   inventory:
     group_vars:
       all:
@@ -49,21 +61,28 @@ provisioner:
           - name: test_sudo_group
             no_pwd_sudo: false
 
+        # The password values are fictitious plaintext strings that
+        # exist only to prove the leaked-secret scan of the verify
+        # stage works; the role ignores the "password" field.
         molecule_test_users:
           - name: test_sudo_user
             is_sudo: true
             no_pwd_sudo: false
+            password: Sudo-Fixture-Plain-T3st-1!
 
           - name: test_nopasswd_user
             is_sudo: true
             no_pwd_sudo: true
+            password: Sudo-Fixture-Plain-T3st-2!
 
           - name: test_regular_user
             no_pwd_sudo: false
+            password: Sudo-Fixture-Plain-T3st-3!
 
           - name: test_explicit_non_sudo_user
             is_sudo: false
             no_pwd_sudo: false
+            password: Sudo-Fixture-Plain-T3st-4!
 
 scenario:
   name: default

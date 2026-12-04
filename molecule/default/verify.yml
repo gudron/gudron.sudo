@@ -4,19 +4,28 @@
   become: true
   gather_facts: false
   vars:
+    # Name-only lists: per-item loop output echoes the loop variable,
+    # so the loops below must not iterate over full user dicts — that
+    # would leak the fixture passwords into the verbose run log. Per-user
+    # attributes are resolved through task-level vars indirection.
     molecule_sudo_users: >-
       {{
         molecule_test_users
         | selectattr('is_sudo', 'defined')
         | selectattr('is_sudo')
+        | map(attribute='name')
         | list
       }}
     molecule_non_sudo_users: >-
       {{
-        (molecule_test_users | rejectattr('is_sudo', 'defined') | list)
+        (molecule_test_users
+         | rejectattr('is_sudo', 'defined')
+         | map(attribute='name')
+         | list)
         + (molecule_test_users
            | selectattr('is_sudo', 'defined')
            | rejectattr('is_sudo')
+           | map(attribute='name')
            | list)
       }}
   tasks:
@@ -89,23 +98,30 @@
       ansible.builtin.assert:
         that:
           - >-
-            sudoersd_content is search('(?m)^' ~ item.name
+            sudoersd_content is search('(?m)^' ~ item
             ~ ' ALL=\(ALL:ALL\)\s*'
-            ~ (item.no_pwd_sudo | ternary('NOPASSWD:\s*', ''))
+            ~ (molecule_user_no_pwd_sudo | ternary('NOPASSWD:\s*', ''))
             ~ 'ALL$')
-        fail_msg: 'No valid sudoers.d entry found for user {{ item.name }}.'
+        fail_msg: 'No valid sudoers.d entry found for user {{ item }}.'
       loop: '{{ molecule_sudo_users }}'
       loop_control:
-        label: '{{ item.name }}'
+        label: '{{ item }}'
+      vars:
+        molecule_user_no_pwd_sudo: >-
+          {{
+            (molecule_test_users
+             | selectattr('name', 'equalto', item)
+             | first)['no_pwd_sudo']
+          }}
 
     - name: Assert sudoers.d contains no entries for non-sudo users
       ansible.builtin.assert:
         that:
-          - not (sudoersd_content is search('(?m)^' ~ item.name ~ '\s+ALL='))
-        fail_msg: 'Unexpected sudoers.d entry found for non-sudo user {{ item.name }}.'
+          - not (sudoersd_content is search('(?m)^' ~ item ~ '\s+ALL='))
+        fail_msg: 'Unexpected sudoers.d entry found for non-sudo user {{ item }}.'
       loop: '{{ molecule_non_sudo_users }}'
       loop_control:
-        label: '{{ item.name }}'
+        label: '{{ item }}'
 
     - name: Assert legacy managed block marker is absent from sudoers
       ansible.builtin.assert:
@@ -182,10 +198,10 @@
         label: '{{ item.name }}'
 
     - name: Get group membership of sudo users
-      ansible.builtin.command: 'id -Gn {{ item.name }}'
+      ansible.builtin.command: 'id -Gn {{ item }}'
       loop: '{{ molecule_sudo_users }}'
       loop_control:
-        label: '{{ item.name }}'
+        label: '{{ item }}'
       changed_when: false
       register: sudo_users_groups
 
@@ -193,16 +209,16 @@
       ansible.builtin.assert:
         that:
           - '"sudo" in item.stdout.split()'
-        fail_msg: 'User {{ item.item.name }} is not a member of the sudo group.'
+        fail_msg: 'User {{ item.item }} is not a member of the sudo group.'
       loop: '{{ sudo_users_groups.results }}'
       loop_control:
-        label: '{{ item.item.name }}'
+        label: '{{ item.item }}'
 
     - name: Get group membership of non-sudo users
-      ansible.builtin.command: 'id -Gn {{ item.name }}'
+      ansible.builtin.command: 'id -Gn {{ item }}'
       loop: '{{ molecule_non_sudo_users }}'
       loop_control:
-        label: '{{ item.name }}'
+        label: '{{ item }}'
       changed_when: false
       register: non_sudo_users_groups
 
@@ -210,7 +226,77 @@
       ansible.builtin.assert:
         that:
           - '"sudo" not in item.stdout.split()'
-        fail_msg: 'User {{ item.item.name }} must not be a member of the sudo group.'
+        fail_msg: 'User {{ item.item }} must not be a member of the sudo group.'
       loop: '{{ non_sudo_users_groups.results }}'
       loop_control:
-        label: '{{ item.item.name }}'
+        label: '{{ item.item }}'
+
+# The provisioner appends the output of every scenario run (create,
+# prepare, converge, idempotence, verify) to ansible-output.log in the
+# scenario directory (ANSIBLE_LOG_PATH in molecule.yml); this play
+# proves that the test passwords did not leak into that output, then
+# removes the log so the next run is scanned from a clean state.
+- name: Verify Ansible output contains no secrets
+  hosts: localhost
+  gather_facts: false
+  vars:
+    molecule_output_log_content: '{{ molecule_output_log.content | b64decode }}'
+  tasks:
+    - name: Scan the Ansible output log for leaked secrets
+      block:
+        - name: Check the Ansible output log
+          ansible.builtin.stat:
+            path: '{{ playbook_dir }}/ansible-output.log'
+          register: molecule_output_log_stat
+
+        - name: Assert the Ansible output log exists
+          ansible.builtin.assert:
+            quiet: true
+            fail_msg: >-
+              The Ansible output log is missing: run the checks
+              through molecule, so that ANSIBLE_LOG_PATH from
+              molecule.yml captures the run output.
+            that:
+              - molecule_output_log_stat.stat.exists
+
+        - name: Read the Ansible output log
+          ansible.builtin.slurp:
+            src: '{{ playbook_dir }}/ansible-output.log'
+          register: molecule_output_log
+          no_log: true
+
+        - name: Assert no plaintext test password leaked into the output
+          ansible.builtin.assert:
+            quiet: true
+            fail_msg: >-
+              The Ansible output log contains the plaintext password
+              of test user "{{ item }}".
+            that:
+              - molecule_scanned_password not in molecule_output_log_content
+          loop: >-
+            {{
+              molecule_test_users
+              | selectattr('password', 'defined')
+              | map(attribute='name')
+              | list
+            }}
+          loop_control:
+            label: '{{ item }}'
+          vars:
+            molecule_scanned_password: >-
+              {{
+                (molecule_test_users
+                 | selectattr('name', 'equalto', item)
+                 | first)['password']
+              }}
+
+        # The removal runs only after a successful scan, so a failed
+        # scan leaves the log in place for post-mortem debugging.
+        # The running ansible-playbook process appends to the log
+        # through a file handle opened at process start, so removing
+        # the file here only discards the remainder of the current
+        # run; the next scenario run starts from a clean log.
+        - name: Remove the scanned Ansible output log
+          ansible.builtin.file:
+            path: '{{ playbook_dir }}/ansible-output.log'
+            state: absent
